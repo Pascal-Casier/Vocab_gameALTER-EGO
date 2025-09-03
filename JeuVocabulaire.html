@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu de Traduction Français-Portugais</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 3rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            max-width: 900px;
+            width: 100%;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+        .word-grid {
+            border: 2px solid #e5e7eb;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            background-color: #f9fafb;
+        }
+        .word-item {
+            padding: 1rem;
+            background-color: #fff;
+            border: 2px solid #d1d5db;
+            border-radius: 0.75rem;
+            text-align: center;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            word-wrap: break-word; /* pour les longs mots */
+        }
+        .word-item.selected {
+            background-color: #d1e5f8;
+            border-color: #3b82f6;
+            color: #1e40af;
+        }
+        .word-item.correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+            color: #166534;
+            cursor: default;
+        }
+        .word-item.incorrect {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+            animation: shake 0.5s;
+        }
+        .word-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 700;
+            transition: background-color 0.2s;
+        }
+        .btn-primary {
+            background-color: #3b82f6;
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb;
+        }
+        .btn-secondary {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+        .btn-secondary:hover {
+            background-color: #d1d5db;
+        }
+        .summary-card {
+            background-color: #f9fafb;
+            border-radius: 1rem;
+            padding: 2rem;
+        }
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .summary-item:last-child {
+            border-bottom: none;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        .message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 1000;
+            display: none;
+        }
+        .message-box.show {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="container">
+        <!-- Contenu du jeu -->
+        <div id="start-screen" class="text-center">
+            <h1 class="text-4xl font-bold mb-4 text-gray-800">Jeu de Traduction</h1>
+            <p class="text-lg text-gray-600 mb-6">Associez les mots français à leurs traductions en portugais.</p>
+            <p class="text-sm text-yellow-600 mb-4 font-semibold">
+                Note : Pour pouvoir copier le résumé de votre partie, vous devez obtenir au moins 70 % de bonnes réponses.
+            </p>
+            <div class="mb-6">
+                <label for="playerName" class="block text-gray-700 font-bold mb-2">Entrez votre nom :</label>
+                <input type="text" id="playerName" class="w-full max-w-sm mx-auto px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-center" placeholder="Votre nom">
+            </div>
+            <button id="startButton" class="btn btn-primary shadow-lg hover:shadow-xl transform hover:-translate-y-1">Commencer</button>
+        </div>
+
+        <div id="game-screen" class="hidden">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <span class="text-xl font-bold text-gray-800">Temps : <span id="timer">0</span>s</span>
+                </div>
+                <div>
+                    <span class="text-xl font-bold text-gray-800">Erreurs : <span id="errorsCount">0</span></span>
+                </div>
+            </div>
+            <div class="grid-container">
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4 text-center">Français</h2>
+                    <div id="french-grid" class="word-grid"></div>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4 text-center">Portugais</h2>
+                    <div id="portuguese-grid" class="word-grid"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="summary-screen" class="hidden text-center">
+            <h1 class="text-4xl font-bold mb-6 text-gray-800">Résumé de la partie</h1>
+            <div class="summary-card text-left text-gray-700">
+                <div class="summary-item">
+                    <span class="font-bold">Nom du joueur :</span>
+                    <span id="summary-name"></span>
+                </div>
+                <div class="summary-item">
+                    <span class="font-bold">Date de la partie :</span>
+                    <span id="summary-date"></span>
+                </div>
+                <div class="summary-item">
+                    <span class="font-bold">Temps total :</span>
+                    <span id="summary-time"></span>
+                </div>
+                <div class="summary-item">
+                    <span class="font-bold">Nombre d'erreurs :</span>
+                    <span id="summary-errors"></span>
+                </div>
+                <div class="summary-item">
+                    <span class="font-bold">Pourcentage de réussite :</span>
+                    <span id="summary-percentage"></span>
+                </div>
+                <div class="mt-8">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4 text-center">Mots et leurs traductions</h3>
+                    <ul id="summary-words" class="space-y-2"></ul>
+                </div>
+            </div>
+
+            <div class="mt-8 flex justify-center space-x-4">
+                <button id="restartButton" class="btn btn-primary shadow-lg">Recommencer</button>
+                <button id="copyButton" class="btn btn-secondary shadow-lg">Copier le résumé</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="messageBox" class="message-box"></div>
+
+    <script>
+        // Data for the game
+        const words = {
+            "Bonjour": "Olá",
+            "Au revoir": "Adeus",
+            "Merci": "Obrigado",
+            "S'il vous plaît": "Por favor",
+            "Maison": "Casa",
+            "Voiture": "Carro",
+            "Livre": "Livro",
+            "Eau": "Água",
+            "Manger": "Comer",
+            "Dormir": "Dormir"
+        };
+
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const summaryScreen = document.getElementById('summary-screen');
+        const startButton = document.getElementById('startButton');
+        const playerNameInput = document.getElementById('playerName');
+        const frenchGrid = document.getElementById('french-grid');
+        const portugueseGrid = document.getElementById('portuguese-grid');
+        const timerDisplay = document.getElementById('timer');
+        const errorsCountDisplay = document.getElementById('errorsCount');
+        const restartButton = document.getElementById('restartButton');
+        const copyButton = document.getElementById('copyButton');
+        const messageBox = document.getElementById('messageBox');
+
+        let playerName = '';
+        let startTime;
+        let timerInterval;
+        let errors = 0;
+        let selectedFrenchWord = null;
+        let selectedPortugueseWord = null;
+        let correctMatches = 0;
+        let totalWords = Object.keys(words).length;
+        let usedWords = [];
+
+        function showMessage(message, duration = 3000) {
+            messageBox.textContent = message;
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, duration);
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function initGame() {
+            startScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+
+            errors = 0;
+            correctMatches = 0;
+            selectedFrenchWord = null;
+            selectedPortugueseWord = null;
+            errorsCountDisplay.textContent = errors;
+            usedWords = [];
+
+            frenchGrid.innerHTML = '';
+            portugueseGrid.innerHTML = '';
+
+            // Get words and shuffle them
+            const frenchWords = shuffle(Object.keys(words));
+            const portugueseWords = shuffle(Object.values(words));
+
+            frenchWords.forEach(word => {
+                const wordElement = document.createElement('div');
+                wordElement.classList.add('word-item');
+                wordElement.textContent = word;
+                wordElement.dataset.word = word;
+                wordElement.addEventListener('click', () => handleWordClick(wordElement, 'french'));
+                frenchGrid.appendChild(wordElement);
+            });
+
+            portugueseWords.forEach(word => {
+                const wordElement = document.createElement('div');
+                wordElement.classList.add('word-item');
+                wordElement.textContent = word;
+                wordElement.dataset.word = word;
+                wordElement.addEventListener('click', () => handleWordClick(wordElement, 'portuguese'));
+                portugueseGrid.appendChild(wordElement);
+            });
+
+            // Start timer
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const elapsedTime = Math.floor((Date.now() - startTime) / 1000);
+            timerDisplay.textContent = elapsedTime;
+        }
+
+        function handleWordClick(element, language) {
+            if (element.classList.contains('correct')) {
+                return;
+            }
+
+            if (language === 'french') {
+                if (selectedFrenchWord) {
+                    selectedFrenchWord.classList.remove('selected');
+                }
+                selectedFrenchWord = element;
+                selectedFrenchWord.classList.add('selected');
+            } else {
+                if (selectedPortugueseWord) {
+                    selectedPortugueseWord.classList.remove('selected');
+                }
+                selectedPortugueseWord = element;
+                selectedPortugueseWord.classList.add('selected');
+            }
+
+            checkMatch();
+        }
+
+        function checkMatch() {
+            if (selectedFrenchWord && selectedPortugueseWord) {
+                const frenchText = selectedFrenchWord.textContent;
+                const portugueseText = selectedPortugueseWord.textContent;
+
+                if (words[frenchText] === portugueseText) {
+                    // Match found
+                    selectedFrenchWord.classList.remove('selected');
+                    selectedPortugueseWord.classList.remove('selected');
+                    selectedFrenchWord.classList.add('correct');
+                    selectedPortugueseWord.classList.add('correct');
+                    correctMatches++;
+                    usedWords.push({
+                        french: frenchText,
+                        portuguese: portugueseText
+                    });
+                } else {
+                    // Incorrect match
+                    errors++;
+                    errorsCountDisplay.textContent = errors;
+                    const tempFrenchWord = selectedFrenchWord;
+                    const tempPortugueseWord = selectedPortugueseWord;
+                    tempFrenchWord.classList.add('incorrect');
+                    tempPortugueseWord.classList.add('incorrect');
+                    setTimeout(() => {
+                        tempFrenchWord.classList.remove('incorrect');
+                        tempPortugueseWord.classList.remove('incorrect');
+                        tempFrenchWord.classList.remove('selected');
+                        tempPortugueseWord.classList.remove('selected');
+                    }, 500);
+                }
+
+                selectedFrenchWord = null;
+                selectedPortugueseWord = null;
+            }
+
+            if (correctMatches === totalWords) {
+                endGame();
+            }
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            gameScreen.classList.add('hidden');
+            summaryScreen.classList.remove('hidden');
+
+            const totalTime = Math.floor((Date.now() - startTime) / 1000);
+            const successPercentage = (correctMatches / totalWords) * 100;
+
+            document.getElementById('summary-name').textContent = playerName;
+            document.getElementById('summary-date').textContent = new Date().toLocaleDateString('fr-FR');
+            document.getElementById('summary-time').textContent = `${totalTime} secondes`;
+            document.getElementById('summary-errors').textContent = errors;
+            document.getElementById('summary-percentage').textContent = `${successPercentage.toFixed(0)} %`;
+
+            const summaryWordsList = document.getElementById('summary-words');
+            summaryWordsList.innerHTML = '';
+            usedWords.forEach(pair => {
+                const li = document.createElement('li');
+                li.innerHTML = `<span class="font-bold">${pair.french}</span> : ${pair.portuguese}`;
+                summaryWordsList.appendChild(li);
+            });
+
+            // Enable/disable copy button based on percentage
+            if (successPercentage >= 70) {
+                copyButton.disabled = false;
+                copyButton.classList.remove('btn-secondary', 'cursor-not-allowed');
+                copyButton.classList.add('btn-primary');
+            } else {
+                copyButton.disabled = true;
+                copyButton.classList.add('btn-secondary', 'cursor-not-allowed');
+                copyButton.classList.remove('btn-primary');
+            }
+        }
+
+        startButton.addEventListener('click', () => {
+            playerName = playerNameInput.value.trim();
+            if (playerName) {
+                initGame();
+            } else {
+                showMessage("Veuillez entrer votre nom pour commencer le jeu.");
+            }
+        });
+
+        restartButton.addEventListener('click', () => {
+            summaryScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            playerNameInput.value = '';
+            timerDisplay.textContent = '0';
+        });
+
+        copyButton.addEventListener('click', () => {
+            const summaryText = `
+                --- Résumé de la partie ---
+                Nom du joueur : ${document.getElementById('summary-name').textContent}
+                Date de la partie : ${document.getElementById('summary-date').textContent}
+                Temps total : ${document.getElementById('summary-time').textContent}
+                Nombre d'erreurs : ${document.getElementById('summary-errors').textContent}
+                Pourcentage de réussite : ${document.getElementById('summary-percentage').textContent}
+
+                Mots et leurs traductions :
+                ${usedWords.map(pair => `${pair.french} : ${pair.portuguese}`).join('\n')}
+            `;
+
+            // Using execCommand for better compatibility in iframes
+            const textarea = document.createElement('textarea');
+            textarea.value = summaryText.trim();
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+
+            showMessage("Résumé copié dans le presse-papiers !");
+        });
+
+    </script>
+</body>
+</html>
